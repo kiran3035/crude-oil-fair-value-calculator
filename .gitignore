@@ -1,0 +1,15 @@
+# Python project — excluded from this repo (has its own .env secrets)
+upstream_risk_model/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+*.swp
+*.swo
+
+# Original filename (index.html is the canonical entry point)
+crude_oil_fair_value.html

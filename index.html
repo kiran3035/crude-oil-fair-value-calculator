@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crude Oil Futures &amp; Options — Fair Value Calculator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--card:#161b22;--card2:#1c2128;--border:#30363d;
+  --accent:#388bfd;--accent2:#1f6feb;--green:#3fb950;--red:#f85149;
+  --amber:#e3b341;--text:#e6edf3;--text2:#8b949e;--text3:#6e7681;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5}
+a{color:var(--accent)}
+
+/* ── Header ── */
+header{background:#010409;border-bottom:1px solid var(--border);padding:14px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{font-size:17px;font-weight:700;letter-spacing:-0.02em}
+header .sub{font-size:11px;color:var(--text2);margin-top:2px}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{background:#1a2744;color:#7aadcf;border:1px solid #2a4060;padding:3px 10px;border-radius:4px;font-size:11px;font-family:monospace}
+
+/* ── Layout ── */
+main{max-width:1280px;margin:0 auto;padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+
+/* ── Cards / Sections ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.sh{background:var(--card2);border-bottom:1px solid var(--border);padding:11px 16px;display:flex;align-items:center;gap:8px}
+.snum{background:var(--accent2);color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0}
+.stitle{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sdesc{font-size:11px;color:var(--text2);margin-left:auto}
+.sb{padding:16px}
+
+/* ── Inputs ── */
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.ig{display:flex;flex-direction:column;gap:3px}
+label{font-size:11px;color:var(--text2);font-weight:600;display:flex;align-items:center;gap:4px}
+input[type=number],select{background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:6px 10px;font-size:13px;font-family:monospace;width:100%;transition:border-color .15s}
+input[type=number]:focus,select:focus{outline:none;border-color:var(--accent)}
+input.err{border-color:var(--red)!important}
+.emsg{font-size:10px;color:var(--red);min-height:14px}
+.unit{font-size:10px;color:var(--text3)}
+
+/* tooltip */
+.tip{width:14px;height:14px;background:var(--border);border-radius:50%;color:var(--text2);font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:help;position:relative;flex-shrink:0}
+.tip:hover::after{content:attr(data-t);position:absolute;bottom:120%;left:50%;transform:translateX(-50%);background:#1c2128;border:1px solid var(--border);border-radius:4px;padding:6px 10px;font-size:11px;color:var(--text);white-space:pre-wrap;width:200px;z-index:100;pointer-events:none;line-height:1.4;font-weight:400}
+
+/* ── Toggle ── */
+.toggle{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:4px;overflow:hidden;width:fit-content}
+.tbtn{padding:5px 14px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;border:none;background:transparent;transition:all .15s}
+.tbtn.on{background:var(--accent2);color:#fff}
+
+/* ── Results ── */
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.rc{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:11px 14px}
+.rl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.rv{font-size:21px;font-weight:800;font-family:monospace;margin-top:3px}
+.rs{font-size:10px;color:var(--text3);margin-top:1px}
+.rv.pos{color:var(--green)}.rv.neg{color:var(--red)}.rv.neu{color:var(--accent)}
+
+/* flag */
+.flag{display:inline-block;padding:3px 12px;border-radius:20px;font-size:11px;font-weight:700;margin-top:6px}
+.flag.cg{background:#1f3a5a;color:#60a0d4;border:1px solid #2a5080}
+.flag.bw{background:#3a1f1f;color:#d46060;border:1px solid #802a2a}
+
+/* ── Option price boxes ── */
+.opbox{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opb{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:16px;text-align:center}
+.opb.call{border-color:#2d4a2d}.opb.put{border-color:#4a2d2d}
+.opb .otype{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--text2)}
+.opb .oprice{font-size:30px;font-weight:900;font-family:monospace;margin:8px 0 3px}
+.opb .oprice.cv{color:var(--green)}.opb .oprice.pv{color:var(--red)}
+.opb .osub{font-size:11px;color:var(--text2)}
+
+/* ── PCP check ── */
+.pcpg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px}
+.pcpi{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:10px;text-align:center}
+.pcpl{font-size:10px;color:var(--text2)}
+.pcpv{font-family:monospace;font-size:18px;font-weight:800;margin-top:4px}
+
+/* ── Tables ── */
+.dt{width:100%;border-collapse:collapse;font-size:12px}
+.dt th{background:var(--card2);padding:7px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--border)}
+.dt td{padding:9px 12px;border-bottom:1px solid var(--border)}
+.dt tr:last-child td{border-bottom:none}
+.dt .nm{font-family:monospace;font-weight:700}
+.dt .pos{color:var(--green)}.dt .neg{color:var(--red)}
+.dt .ctr{text-align:center}
+
+/* calc detail table */
+.cdt td{padding:5px 12px}
+.cdt .cv{color:var(--accent);font-family:monospace}
+.cdt .vv{font-family:monospace;color:var(--text)}
+.cdt .fv{font-family:monospace;color:var(--text2);font-size:11px}
+
+/* ── Info box ── */
+.ibox{background:#1a2336;border:1px solid #2a4060;border-radius:4px;padding:10px 14px;font-size:12px;color:#7aadcf;margin-top:10px;line-height:1.5}
+
+/* ── Buttons ── */
+.btn{padding:7px 14px;border-radius:4px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border);transition:opacity .15s;background:var(--card2);color:var(--text)}
+.btn:hover{opacity:.8}
+.btn-tc{background:#2d2200;color:var(--amber);border-color:#4a3800}
+.btn-reset{background:#1a1f2e;color:var(--text2);border-color:var(--border)}
+
+/* ── Collapsible ── */
+details{background:var(--card);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+summary{background:var(--card2);border-bottom:1px solid var(--border);padding:11px 16px;cursor:pointer;font-size:12px;font-weight:700;color:var(--text);list-style:none;display:flex;align-items:center;gap:8px;user-select:none;text-transform:uppercase;letter-spacing:.05em}
+summary::before{content:"▶";font-size:9px;color:var(--text2);transition:transform .2s}
+details[open] summary::before{transform:rotate(90deg)}
+summary::-webkit-details-marker{display:none}
+
+/* ── Misc ── */
+hr{border:none;border-top:1px solid var(--border);margin:12px 0}
+code{font-family:monospace;background:var(--bg);padding:1px 4px;border-radius:3px;font-size:12px;color:var(--accent)}
+.note{font-size:11px;color:var(--text3);font-style:italic}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+footer{text-align:center;padding:14px;font-size:11px;color:var(--text3);border-top:1px solid var(--border);margin-top:4px}
+
+/* ── Test case comparison ── */
+.tcbox{background:var(--bg);border:1px solid var(--amber);border-radius:4px;padding:12px 16px;margin-top:12px;font-size:12px}
+.tcbox .tctitle{color:var(--amber);font-weight:700;font-size:13px;margin-bottom:8px}
+.tcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:8px}
+.tcitem{background:var(--card2);border:1px solid var(--border);border-radius:4px;padding:8px 10px}
+.tcitem .k{font-size:10px;color:var(--text2)}
+.tcitem .expected{font-family:monospace;font-size:12px;color:var(--amber)}
+.tcitem .actual{font-family:monospace;font-size:12px;color:var(--green)}
+
+/* responsive */
+@media(max-width:600px){.opbox{grid-template-columns:1fr}.pcpg{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Crude Oil Futures &amp; Options — Fair Value Calculator</h1>
+    <div class="sub">Black-76 Model · Cost-of-Carry · WTI / Brent · Offline</div>
+  </div>
+  <div class="hdr-right">
+    <span class="badge">Black-76</span>
+    <button class="btn btn-tc" onclick="loadTestCase(1)">▶ Test Case 1 (ATM)</button>
+    <button class="btn btn-tc" onclick="loadTestCase(2)">▶ Test Case 2 (OTM Call)</button>
+    <button class="btn btn-reset" onclick="resetDefaults()">Reset</button>
+  </div>
+</header>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════════ SECTION 1 -->
+<div class="card">
+  <div class="sh"><div class="snum">1</div><div class="stitle">Market Inputs</div><div class="sdesc">Shared by futures and options calculations</div></div>
+  <div class="sb">
+    <div class="igrid">
+      <div class="ig">
+        <label>Spot Price (S) <span class="unit">$/bbl</span></label>
+        <input type="number" id="inp-S" value="72.50" step="0.01" oninput="recalc()">
+        <div class="emsg" id="inp-S-e"></div>
+      </div>
+      <div class="ig">
+        <label>Risk-Free Rate (r) <span class="unit">% / yr</span>
+          <span class="tip" data-t="Annualized continuously-compounded risk-free rate. Use T-bill or OIS rate. Editable — not a hardcoded assumption.">?</span>
+        </label>
+        <input type="number" id="inp-r" value="5.0" step="0.1" oninput="recalc()">
+        <div class="emsg" id="inp-r-e"></div>
+      </div>
+      <div class="ig">
+        <label>Storage Cost (c) <span class="unit">% / yr</span>
+          <span class="tip" data-t="Annualized cost of physically storing crude oil (tank rental, insurance, handling). Typically 1–3% for crude. Applies only to holders of physical inventory.">?</span>
+        </label>
+        <input type="number" id="inp-c" value="1.50" step="0.1" oninput="recalc()">
+        <div class="emsg" id="inp-c-e"></div>
+      </div>
+      <div class="ig">
+        <label>Convenience Yield (y) <span class="unit">% / yr</span>
+          <span class="tip" data-t="Benefit of holding physical inventory: security of supply, production optionality, ability to profit from local shortages. Acts as a negative carry cost. Typically 0–5%+ depending on supply tightness.">?</span>
+        </label>
+        <input type="number" id="inp-y" value="0.80" step="0.1" oninput="recalc()">
+        <div class="emsg" id="inp-y-e"></div>
+      </div>
+      <div class="ig">
+        <label>Days to Expiry (T) <span class="unit">calendar days</span></label>
+        <input type="number" id="inp-T" value="90" step="1" oninput="recalc()">
+        <div class="emsg" id="inp-T-e"></div>
+      </div>
+      <div class="ig">
+        <label>Contract Size <span class="unit">barrels (informational)</span></label>
+        <input type="number" id="inp-cs" value="1000" step="100" oninput="recalc()">
+        <div class="emsg" id="inp-cs-e"></div>
+      </div>
+      <div class="ig">
+        <label>Market Futures Price <span class="unit">$/bbl (optional — for basis)</span></label>
+        <input type="number" id="inp-mktF" placeholder="e.g. 73.10" step="0.01" oninput="recalc()">
+        <div class="emsg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ SECTION 2 -->
+<div class="card">
+  <div class="sh"><div class="snum">2</div><div class="stitle">Futures Fair Value</div><div class="sdesc">F = S · e^((r + c − y) · T) — continuous compounding, Hull eq. 5.11</div></div>
+  <div class="sb" id="futures-out">
+    <p style="color:var(--text3)">Enter inputs above...</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ SECTION 3 -->
+<div class="card">
+  <div class="sh"><div class="snum">3</div><div class="stitle">Options Inputs</div><div class="sdesc">Black-76 model — prices options on the futures price directly</div></div>
+  <div class="sb">
+    <div style="margin-bottom:14px">
+      <div style="font-size:11px;color:var(--text2);font-weight:600;margin-bottom:6px">FUTURES PRICE FOR OPTIONS</div>
+      <div class="row">
+        <div class="toggle">
+          <button class="tbtn on" id="tbtn-fv" onclick="setFVMode(true)">Use Fair Value = <span id="fv-display">—</span></button>
+          <button class="tbtn" id="tbtn-mkt" onclick="setFVMode(false)">Enter Market Price</button>
+        </div>
+        <div id="mkt-f-wrap" style="display:none">
+          <input type="number" id="inp-optF" placeholder="Market futures $/bbl" step="0.01" style="width:180px" oninput="recalc()">
+          <div class="emsg" id="inp-optF-e"></div>
+        </div>
+      </div>
+    </div>
+    <div class="igrid">
+      <div class="ig">
+        <label>Strike Price (K) <span class="unit">$/bbl</span></label>
+        <input type="number" id="inp-K" value="72.50" step="0.01" oninput="recalc()">
+        <div class="emsg" id="inp-K-e"></div>
+      </div>
+      <div class="ig">
+        <label>Implied Volatility (σ) <span class="unit">% / yr annualized</span>
+          <span class="tip" data-t="Annualized volatility. For pricing, this should be the market-quoted implied vol for this strike/expiry, not a historical estimate. Crude oil vol typically 20–50%. Do not guess this number — source it from the options market.">?</span>
+        </label>
+        <input type="number" id="inp-sig" value="30.0" step="0.5" oninput="recalc()">
+        <div class="emsg" id="inp-sig-e"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ SECTION 4 -->
+<div class="card">
+  <div class="sh"><div class="snum">4</div><div class="stitle">Black-76 Option Prices</div><div class="sdesc">Industry standard for commodity futures options (CME/NYMEX, ICE)</div></div>
+  <div class="sb" id="options-out">
+    <p style="color:var(--text3)">Enter inputs above...</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ SECTION 5 -->
+<div class="card">
+  <div class="sh"><div class="snum">5</div><div class="stitle">Greeks — Black-76</div><div class="sdesc">Black-76 forms — NOT identical to Black-Scholes greeks</div></div>
+  <div class="sb" id="greeks-out">
+    <p style="color:var(--text3)">Enter inputs above...</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ CALC DETAIL -->
+<details>
+  <summary>📐 Calculation Detail — Intermediate Values</summary>
+  <div class="sb" id="calc-detail">
+    <p class="note">Expand after entering inputs to trace every step.</p>
+  </div>
+</details>
+
+<!-- ═══════════════════════════════════════════════════════════ VALIDATION -->
+<details>
+  <summary>✅ Validation &amp; Test Cases</summary>
+  <div class="sb">
+    <p style="font-size:12px;color:var(--text2);margin-bottom:12px">
+      Use the buttons below to load textbook test cases and verify this model against known reference values.
+      All values are computed from first principles using the Black-76 formula.
+    </p>
+
+    <div class="row" style="margin-bottom:4px">
+      <button class="btn btn-tc" onclick="loadTestCase(1)">▶ Load Test Case 1 — ATM (F=K=$75, T=91d, r=5%, σ=30%)</button>
+      <button class="btn btn-tc" onclick="loadTestCase(2)">▶ Load Test Case 2 — OTM Call (F=$80, K=$75, T=182d, r=5%, σ=25%)</button>
+    </div>
+    <div id="tc-display"></div>
+
+    <hr>
+    <div style="font-size:12px;color:var(--text2)">
+      <b style="color:var(--text)">N(x) Self-Test (run at page load — check browser console):</b><br>
+      N(0) should be exactly 0.5000 · N(1.96) should be ≈ 0.9750 · N(−1.96) should be ≈ 0.0250<br><br>
+      <b style="color:var(--text)">Put-Call Parity:</b> C − P = e<sup>−rT</sup>(F − K). This must hold by construction in Black-76 because
+      N(x) + N(−x) = 1 exactly. The "Difference" shown in Section 4 should always be ≈ 0 (floating-point only).
+    </div>
+  </div>
+</details>
+
+<!-- ═══════════════════════════════════════════════════════════ METHODOLOGY -->
+<details>
+  <summary>📋 Assumptions &amp; Methodology</summary>
+  <div class="sb" style="font-size:12px;line-height:1.7;color:var(--text2)">
+    <b style="color:var(--text);font-size:13px">1 — Futures Fair Value: Cost-of-Carry Model</b><br>
+    <code>F = S × e^((r + c − y) × T)</code><br>
+    Source: Hull, J.C. (2022). <i>Options, Futures, and Other Derivatives</i>, 11th ed., equation 5.11.<br>
+    All rates are continuously compounded and annualized. T is calendar days ÷ 365.
+    Storage cost (c) is the cost of physically holding crude (tankage, insurance).
+    Convenience yield (y) is the implicit benefit of holding physical inventory.
+    <br><br>
+
+    <b style="color:var(--text);font-size:13px">2 — Option Pricing: Black-76 Model</b><br>
+    <code>d1 = [ln(F/K) + (σ²/2)T] / (σ√T)</code><br>
+    <code>d2 = d1 − σ√T</code><br>
+    <code>Call = e^(−rT) × [F·N(d1) − K·N(d2)]</code><br>
+    <code>Put  = e^(−rT) × [K·N(−d2) − F·N(−d1)]</code><br>
+    Source: Black, F. (1976). The pricing of commodity contracts. <i>Journal of Financial Economics</i>, 3(1–2), 167–179.<br>
+    This model prices European options directly on a futures price F, discounting at e^(−rT).
+    It is the industry standard used by CME/NYMEX and ICE for WTI and Brent crude options.
+    Black-Scholes (which assumes a dividend-paying spot underlying) is <b>NOT</b> used here.
+    <br><br>
+
+    <b style="color:var(--text);font-size:13px">3 — Cumulative Normal Distribution N(x)</b><br>
+    Implemented via the error function (erf) approximation: <code>N(x) = (1 + erf(x/√2)) / 2</code><br>
+    erf approximated by Abramowitz &amp; Stegun eq. 7.1.26. Maximum absolute error: 1.5 × 10⁻⁷.
+    <br><br>
+
+    <b style="color:var(--text);font-size:13px">4 — Greeks</b><br>
+    All greeks use the Black-76 forms (not Black-Scholes). Key differences:<br>
+    · Delta includes the discount factor e^(−rT)<br>
+    · Rho = −T × option price for <i>both</i> calls and puts (both negative)<br>
+    · In Black-Scholes, call rho is positive and put rho is negative<br>
+    Source: McDonald, R.L. (2013). <i>Derivatives Markets</i>, 3rd ed., Chapter 9.
+    <br><br>
+
+    <b style="color:var(--text);font-size:13px">5 — Important Limitations</b><br>
+    · These are <b>theoretical model prices</b>, not market quotes. Actual option prices depend on market supply/demand and the implied volatility smile/skew.<br>
+    · The model assumes constant volatility (no vol surface). Real commodity options exhibit significant skew and term structure.<br>
+    · Convenience yield and storage costs are not directly observable; treat them as calibrated inputs, not market facts.<br>
+    · European exercise assumed. American options on futures require different treatment (e.g., Barone-Adesi &amp; Whaley).
+  </div>
+</details>
+
+</main>
+
+<footer>
+  ⚠️ Theoretical values only — for analytical purposes. Not investment advice. Prices depend on market conditions and implied vol not captured by this model.
+</footer>
+
+<script>
+'use strict';
+
+// ════════════════════════════════════════════════════════════════════════════
+//  MATH: N(x) — Cumulative Standard Normal Distribution
+//  Method: erf-based, N(x) = (1 + erf(x/√2)) / 2
+//  erf approximated by Abramowitz & Stegun (1972) eq. 7.1.26
+//  Max error: 1.5 × 10⁻⁷
+// ════════════════════════════════════════════════════════════════════════════
+function erfAS(x) {
+  // A&S 7.1.26 — polynomial approximation of erfc for x ≥ 0
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x);
+  const t = 1.0 / (1.0 + 0.3275911 * ax);
+  const poly = t * (0.254829592
+             + t * (-0.284496736
+             + t * (1.421413741
+             + t * (-1.453152027
+             + t * 1.061405429))));
+  return sign * (1.0 - poly * Math.exp(-ax * ax));
+}
+
+function normCDF(x) {
+  // N(x) = (1 + erf(x/√2)) / 2
+  return 0.5 * (1.0 + erfAS(x / Math.SQRT2));
+}
+
+function normPDF(x) {
+  // N'(x) = exp(-x²/2) / √(2π)
+  return Math.exp(-0.5 * x * x) / Math.sqrt(2.0 * Math.PI);
+}
+
+// ── Self-test at load time ────────────────────────────────────────────────
+(function selfTest() {
+  const cases = [[0, 0.5], [1.96, 0.97500], [-1.96, 0.02500], [1.6449, 0.95000]];
+  let pass = true;
+  cases.forEach(([x, exp]) => {
+    const got = normCDF(x);
+    if (Math.abs(got - exp) > 5e-4) {
+      console.error(`[normCDF FAIL] normCDF(${x}) = ${got.toFixed(8)}, expected ${exp}`);
+      pass = false;
+    }
+  });
+  if (pass) {
+    console.log('[normCDF PASS] N(0)=' + normCDF(0).toFixed(6) +
+      ' N(1.96)=' + normCDF(1.96).toFixed(6) +
+      ' N(-1.96)=' + normCDF(-1.96).toFixed(6));
+  }
+})();
+
+// ════════════════════════════════════════════════════════════════════════════
+//  FUTURES FAIR VALUE — Cost-of-Carry
+//  F = S × exp((r + c − y) × T)
+//  Source: Hull, Options Futures & Other Derivatives, 11th ed., eq. 5.11
+//  Continuous compounding used throughout — no mixing with simple rates.
+// ════════════════════════════════════════════════════════════════════════════
+function futuresFV(S, r, c, y, T) {
+  const carry = r + c - y;
+  return { F: S * Math.exp(carry * T), carry };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  BLACK-76 OPTION PRICING
+//  Source: Black (1976). The pricing of commodity contracts.
+//          J. Financial Economics 3(1-2), 167-179.
+//  Prices European options on a futures price F directly.
+//  Industry standard for CME/NYMEX WTI and ICE Brent options.
+//  Do NOT replace with Black-Scholes — B-S assumes a dividend-paying spot.
+// ════════════════════════════════════════════════════════════════════════════
+function black76(F, K, sigma, r, T) {
+  const sqrtT = Math.sqrt(T);
+  const d1 = (Math.log(F / K) + 0.5 * sigma * sigma * T) / (sigma * sqrtT);
+  const d2 = d1 - sigma * sqrtT;
+  const df = Math.exp(-r * T);         // e^(-rT)
+
+  const Nd1  = normCDF(d1);
+  const Nd2  = normCDF(d2);
+  const Nnd1 = 1.0 - Nd1;              // N(-d1)
+  const Nnd2 = 1.0 - Nd2;              // N(-d2)
+
+  const call = df * (F * Nd1 - K * Nd2);
+  const put  = df * (K * Nnd2 - F * Nnd1);
+
+  // Put-call parity check value: C - P = e^(-rT)(F - K)
+  // Must equal call - put to within floating-point precision by construction,
+  // because N(x) + N(-x) = 1 exactly.
+  const pcpTheory = df * (F - K);
+
+  return { d1, d2, sqrtT, df, Nd1, Nd2, Nnd1, Nnd2, call, put, pcpTheory };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  BLACK-76 GREEKS
+//  Source: Black (1976); McDonald (2013) Derivatives Markets 3rd ed., ch. 9
+//  These are NOT the same as Black-Scholes greeks. In Black-76:
+//    · Every greek has an explicit e^(-rT) factor
+//    · Rho = -T × option price for BOTH calls and puts (both negative)
+//    · In BS, call rho > 0 and put rho < 0
+// ════════════════════════════════════════════════════════════════════════════
+function greeks(F, K, sigma, r, T, b) {
+  const { d1, d2, sqrtT, df, Nd1, Nd2, Nnd1, Nnd2, call, put } = b;
+  const pd1 = normPDF(d1);   // N'(d1)
+
+  // Delta: ∂V/∂F — change in option price per $1 move in futures price
+  const deltaCall = df * Nd1;
+  const deltaPut  = df * (Nd1 - 1.0);          // = -df * N(-d1)
+
+  // Gamma: ∂²V/∂F² — rate of delta change per $1 move in F (same call & put)
+  const gamma = df * pd1 / (F * sigma * sqrtT);
+
+  // Vega: ∂V/∂σ per 1% change in annualized vol (same call & put)
+  // Raw vega = F * df * N'(d1) * sqrt(T) [per unit, i.e., per 100% vol change]
+  // Divide by 100 to express as $ per 1 percentage point of vol.
+  const vega = F * df * pd1 * sqrtT / 100.0;
+
+  // Theta: -∂V/∂T, divided by 365 to express as $ per calendar day
+  // Derivation: differentiate C = df*(F*N(d1)-K*N(d2)) w.r.t. T,
+  //   using F*N'(d1) = K*N'(d2) identity to simplify cross-terms.
+  const thetaCommon = -F * df * pd1 * sigma / (2.0 * sqrtT);
+
+  // Call theta (annual): -F*df*N'(d1)*sigma/(2*sqrtT) - r*K*df*N(d2) + r*F*df*N(d1)
+  const thetaCallDay = (thetaCommon - r * K * df * Nd2 + r * F * df * Nd1) / 365.0;
+
+  // Put theta (annual): -F*df*N'(d1)*sigma/(2*sqrtT) + r*K*df*N(-d2) - r*F*df*N(-d1)
+  const thetaPutDay  = (thetaCommon + r * K * df * Nnd2 - r * F * df * Nnd1) / 365.0;
+
+  // Rho: ∂V/∂r
+  // In Black-76, F is the directly observed futures price — it does NOT depend on r
+  // (unlike Black-Scholes where F = S*e^(rT)). Only e^(-rT) depends on r.
+  // Therefore ∂C/∂r = -T * C  and  ∂P/∂r = -T * P  (both negative).
+  const rhoCall = -T * call;
+  const rhoPut  = -T * put;
+
+  return { deltaCall, deltaPut, gamma, vega, thetaCallDay, thetaPutDay, rhoCall, rhoPut, pd1 };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  UI STATE
+// ════════════════════════════════════════════════════════════════════════════
+let useFairValue = true;
+let activeTCNum = null;
+
+function setFVMode(useCalc) {
+  useFairValue = useCalc;
+  document.getElementById('tbtn-fv').classList.toggle('on', useCalc);
+  document.getElementById('tbtn-mkt').classList.toggle('on', !useCalc);
+  document.getElementById('mkt-f-wrap').style.display = useCalc ? 'none' : 'block';
+  recalc();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INPUT HELPERS
+// ════════════════════════════════════════════════════════════════════════════
+function gv(id) { return parseFloat(document.getElementById(id).value); }
+function sv(id, v) { const e = document.getElementById(id); if (e) e.value = v; }
+
+function setErr(id, msg) {
+  const e = document.getElementById(id + '-e');
+  const i = document.getElementById(id);
+  if (e) e.textContent = msg || '';
+  if (i) i.classList.toggle('err', !!msg);
+}
+
+function clearErrs() {
+  document.querySelectorAll('.emsg').forEach(e => e.textContent = '');
+  document.querySelectorAll('input.err').forEach(e => e.classList.remove('err'));
+}
+
+// formatting — internal math always uses full float
+function f2(v) { return isFinite(v) ? v.toFixed(2) : '—'; }
+function f3(v) { return isFinite(v) ? v.toFixed(3) : '—'; }
+function f4(v) { return isFinite(v) ? v.toFixed(4) : '—'; }
+function f6(v) { return isFinite(v) ? v.toFixed(6) : '—'; }
+function f8(v) { return isFinite(v) ? v.toFixed(8) : '—'; }
+function fsgn(v, d) { if (!isFinite(v)) return '—'; return (v >= 0 ? '+' : '') + v.toFixed(d); }
+function fcomma(v) { return isFinite(v) ? Math.round(v).toLocaleString('en-US') : '—'; }
+
+function colorClass(v) { return v >= 0 ? 'pos' : 'neg'; }
+
+// ════════════════════════════════════════════════════════════════════════════
+//  MAIN RECALCULATION — fires on every input change
+// ════════════════════════════════════════════════════════════════════════════
+function recalc() {
+  clearErrs();
+  let valid = true;
+
+  // Read all inputs
+  const S      = gv('inp-S');
+  const rPct   = gv('inp-r');
+  const cPct   = gv('inp-c');
+  const yPct   = gv('inp-y');
+  const Tdays  = gv('inp-T');
+  const cs     = gv('inp-cs');
+  const mktFut = gv('inp-mktF');
+  const K      = gv('inp-K');
+  const sigPct = gv('inp-sig');
+  const optFmkt = gv('inp-optF');
+
+  // Validate
+  if (!(S > 0))      { setErr('inp-S',  'Spot price must be > 0');      valid = false; }
+  if (!(rPct >= 0))  { setErr('inp-r',  'Must be ≥ 0');                 valid = false; }
+  if (!(cPct >= 0))  { setErr('inp-c',  'Must be ≥ 0');                 valid = false; }
+  if (!(yPct >= 0))  { setErr('inp-y',  'Must be ≥ 0');                 valid = false; }
+  if (!(Tdays > 0))  { setErr('inp-T',  'Days to expiry must be > 0');  valid = false; }
+  if (!(cs > 0))     { setErr('inp-cs', 'Contract size must be > 0');   valid = false; }
+  if (!(K > 0))      { setErr('inp-K',  'Strike must be > 0');           valid = false; }
+  if (!(sigPct > 0)) { setErr('inp-sig','Volatility must be > 0');       valid = false; }
+
+  const blank = msg => `<p style="color:var(--text3);font-size:12px;padding:4px">${msg}</p>`;
+  if (!valid) {
+    document.getElementById('futures-out').innerHTML   = blank('Fix input errors above.');
+    document.getElementById('options-out').innerHTML   = blank('Fix input errors above.');
+    document.getElementById('greeks-out').innerHTML    = blank('Fix input errors above.');
+    document.getElementById('calc-detail').innerHTML   = blank('—');
+    document.getElementById('fv-display').textContent  = '—';
+    return;
+  }
+
+  // Convert to decimal / years
+  const r     = rPct   / 100.0;
+  const c     = cPct   / 100.0;
+  const y     = yPct   / 100.0;
+  const sigma = sigPct / 100.0;
+  const T     = Tdays  / 365.0;
+
+  // ── Part 1: Futures Fair Value ─────────────────────────────────────────
+  const { F: fairF, carry } = futuresFV(S, r, c, y, T);
+  document.getElementById('fv-display').textContent = '$' + f2(fairF);
+
+  const isContango = fairF >= S;
+  const hasBasis = isFinite(mktFut) && mktFut > 0;
+  const basis = hasBasis ? fairF - mktFut : NaN;
+
+  document.getElementById('futures-out').innerHTML = `
+    <div class="rgrid">
+      <div class="rc">
+        <div class="rl">Fair Value Futures Price</div>
+        <div class="rv neu">$${f2(fairF)}</div>
+        <div class="rs">per barrel — F = S·e^((r+c−y)·T)</div>
+      </div>
+      <div class="rc">
+        <div class="rl">Contract Value (${Math.round(cs).toLocaleString()} bbl)</div>
+        <div class="rv">$${fcomma(fairF * cs)}</div>
+        <div class="rs">notional per contract at fair value</div>
+      </div>
+      <div class="rc">
+        <div class="rl">Net Carry Rate (r + c − y)</div>
+        <div class="rv" style="font-size:18px">${f2(carry * 100)}% / yr</div>
+        <div class="rs">continuous, annualized</div>
+      </div>
+      <div class="rc">
+        <div class="rl">T (years)</div>
+        <div class="rv" style="font-size:18px">${f4(T)}</div>
+        <div class="rs">${Math.round(Tdays)} days ÷ 365</div>
+      </div>
+      ${hasBasis ? `
+      <div class="rc">
+        <div class="rl">Basis (Fair Value − Market)</div>
+        <div class="rv ${basis >= 0 ? 'pos' : 'neg'}">${fsgn(basis, 2)}</div>
+        <div class="rs">market futures @ $${f2(mktFut)}/bbl</div>
+      </div>` : ''}
+    </div>
+    <div style="margin-top:12px">
+      <span class="flag ${isContango ? 'cg' : 'bw'}">${isContango ? 'Contango' : 'Backwardation'}</span>
+      <p style="font-size:11px;color:var(--text2);margin-top:5px">
+        ${isContango
+          ? '<b>Contango:</b> Futures price &gt; Spot price. Storage costs dominate convenience yield. Holders of physical inventory incur a cost, benefiting those short futures.'
+          : '<b>Backwardation:</b> Futures price &lt; Spot price. Convenience yield exceeds carrying costs — typical in tight supply conditions where physical delivery is valued. Long physical, short futures earns the backwardation.'}
+      </p>
+    </div>
+  `;
+
+  // ── Part 2: Determine options futures price ────────────────────────────
+  let optF = fairF;
+  if (!useFairValue) {
+    if (!(optFmkt > 0)) {
+      setErr('inp-optF', 'Enter a valid futures price');
+      document.getElementById('options-out').innerHTML = blank('Enter market futures price in Section 3.');
+      document.getElementById('greeks-out').innerHTML  = blank('—');
+      document.getElementById('calc-detail').innerHTML = blank('—');
+      return;
+    }
+    optF = optFmkt;
+  }
+
+  // ── Part 3: Black-76 ───────────────────────────────────────────────────
+  const b = black76(optF, K, sigma, r, T);
+  const { d1, d2, sqrtT, df, Nd1, Nd2, Nnd1, Nnd2, call, put, pcpTheory } = b;
+
+  // ── Part 4: Greeks ─────────────────────────────────────────────────────
+  const gk = greeks(optF, K, sigma, r, T, b);
+
+  const pcpDiff = (call - put) - pcpTheory;
+  const pcpOK = Math.abs(pcpDiff) < 1e-9;
+
+  document.getElementById('options-out').innerHTML = `
+    <div class="opbox">
+      <div class="opb call">
+        <div class="otype">Call Option</div>
+        <div class="oprice cv">$${f3(call)}</div>
+        <div class="osub">$${fcomma(call * cs)} per contract (${Math.round(cs).toLocaleString()} bbl)</div>
+      </div>
+      <div class="opb put">
+        <div class="otype">Put Option</div>
+        <div class="oprice pv">$${f3(put)}</div>
+        <div class="osub">$${fcomma(put * cs)} per contract (${Math.round(cs).toLocaleString()} bbl)</div>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <div style="font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">
+        Put-Call Parity Self-Check &nbsp;·&nbsp; C − P = e<sup>−rT</sup>(F − K)
+      </div>
+      <div class="pcpg">
+        <div class="pcpi">
+          <div class="pcpl">C − P (computed)</div>
+          <div class="pcpv" style="color:var(--text)">${fsgn(call - put, 6)}</div>
+        </div>
+        <div class="pcpi">
+          <div class="pcpl">e<sup>−rT</sup>(F−K) (theory)</div>
+          <div class="pcpv" style="color:var(--text)">${fsgn(pcpTheory, 6)}</div>
+        </div>
+        <div class="pcpi">
+          <div class="pcpl">Difference</div>
+          <div class="pcpv" style="color:${pcpOK ? 'var(--green)' : 'var(--red)'}">
+            ${pcpOK ? '≈ 0 ✓' : pcpDiff.toExponential(3)}
+          </div>
+        </div>
+      </div>
+      <p style="font-size:10px;color:var(--text3);margin-top:6px">
+        Parity holds by construction: N(x)+N(−x)=1 exactly. Any deviation shown here is floating-point arithmetic (should be &lt; 10<sup>−12</sup>).
+      </p>
+    </div>
+    <div class="ibox" style="margin-top:10px">
+      <b>Inputs used:</b> F = $${f2(optF)} (${useFairValue ? 'calculated fair value' : 'market override'}) · K = $${f2(K)} · σ = ${f2(sigPct)}% · r = ${f2(rPct)}% · T = ${f4(T)} yr
+    </div>
+  `;
+
+  // ── Greeks table ──────────────────────────────────────────────────────
+  document.getElementById('greeks-out').innerHTML = `
+    <table class="dt">
+      <thead>
+        <tr>
+          <th style="width:120px">Greek</th>
+          <th>Call</th>
+          <th>Put</th>
+          <th>Units</th>
+          <th>Plain-English Meaning</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>Delta (Δ)</b></td>
+          <td class="nm pos">${f4(gk.deltaCall)}</td>
+          <td class="nm neg">${f4(gk.deltaPut)}</td>
+          <td>ratio</td>
+          <td>Change in option price per $1 move in futures price. Call delta ∈ (0,1), Put delta ∈ (−1,0).</td>
+        </tr>
+        <tr>
+          <td><b>Gamma (Γ)</b></td>
+          <td class="nm ctr" colspan="2">${f6(gk.gamma)}</td>
+          <td>per $</td>
+          <td>Rate of change of delta per additional $1 in F. Same for calls and puts. Highest near ATM, near expiry.</td>
+        </tr>
+        <tr>
+          <td><b>Vega (ν)</b></td>
+          <td class="nm ctr" colspan="2">${f4(gk.vega)}</td>
+          <td>$ / 1% vol</td>
+          <td>Change in option price per 1 percentage-point increase in annualized volatility. Same for calls and puts.</td>
+        </tr>
+        <tr>
+          <td><b>Theta (Θ)</b></td>
+          <td class="nm neg">${f4(gk.thetaCallDay)}</td>
+          <td class="nm ${gk.thetaPutDay <= 0 ? 'neg' : 'pos'}">${f4(gk.thetaPutDay)}</td>
+          <td>$ / day</td>
+          <td>Daily time decay. Typically negative (option loses value each day). Divide by bbl count for contract-level P&amp;L.</td>
+        </tr>
+        <tr>
+          <td><b>Rho (ρ)</b></td>
+          <td class="nm neg">${f4(gk.rhoCall)}</td>
+          <td class="nm neg">${f4(gk.rhoPut)}</td>
+          <td>$ / 1% rate</td>
+          <td>Change in option price per 1% increase in risk-free rate. <b>Negative for both</b> in Black-76 — see note below.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="ibox">
+      <b>Black-76 Rho is negative for BOTH calls and puts.</b>
+      This is structurally different from Black-Scholes, where call rho &gt; 0 and put rho &lt; 0.
+      Reason: in Black-76 the futures price F is taken as given and does not depend on r.
+      Only the discount factor e<sup>−rT</sup> depends on r, so a higher r reduces the PV of both options equally.
+      Formula: ρ_call = −T × Call price &nbsp;·&nbsp; ρ_put = −T × Put price.
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:var(--text3)">
+      Per-contract values: multiply each per-barrel greek by contract size (${Math.round(cs).toLocaleString()} bbl).
+      Vega per contract = $${fcomma(gk.vega * cs)} per 1% vol.
+      Theta per contract = $${fcomma(gk.thetaCallDay * cs)} / day (call).
+    </div>
+  `;
+
+  // ── Calculation Detail ────────────────────────────────────────────────
+  document.getElementById('calc-detail').innerHTML = `
+    <table class="dt cdt">
+      <thead><tr><th>Variable</th><th>Value</th><th>Formula / Note</th></tr></thead>
+      <tbody>
+        <tr><td class="cv">T (years)</td><td class="vv">${f8(T)}</td><td class="fv">= ${Math.round(Tdays)} ÷ 365</td></tr>
+        <tr><td class="cv">r (decimal)</td><td class="vv">${f8(r)}</td><td class="fv">= ${rPct}% ÷ 100</td></tr>
+        <tr><td class="cv">σ (decimal)</td><td class="vv">${f8(sigma)}</td><td class="fv">= ${sigPct}% ÷ 100</td></tr>
+        <tr><td class="cv">Carry (r+c−y)</td><td class="vv">${f8(carry)}</td><td class="fv">= ${f4(r)} + ${f4(c)} − ${f4(y)}</td></tr>
+        <tr><td class="cv">S</td><td class="vv">$${f4(S)}</td><td class="fv">spot price input</td></tr>
+        <tr><td class="cv">Fair Value F</td><td class="vv">$${f8(fairF)}</td><td class="fv">= S × exp(carry × T)</td></tr>
+        <tr><td class="cv">F used in options</td><td class="vv">$${f8(optF)}</td><td class="fv">${useFairValue ? 'fair value (above)' : 'market override input'}</td></tr>
+        <tr><td class="cv">K</td><td class="vv">$${f4(K)}</td><td class="fv">strike price input</td></tr>
+        <tr><td class="cv">e^(−rT)</td><td class="vv">${f8(df)}</td><td class="fv">= exp(−${f6(r)} × ${f6(T)})</td></tr>
+        <tr><td class="cv">ln(F/K)</td><td class="vv">${f8(Math.log(optF/K))}</td><td class="fv">= ln(${f4(optF)} / ${f4(K)})</td></tr>
+        <tr><td class="cv">σ²/2 × T</td><td class="vv">${f8(0.5*sigma*sigma*T)}</td><td class="fv">= 0.5 × ${f6(sigma)}² × ${f6(T)}</td></tr>
+        <tr><td class="cv">σ√T</td><td class="vv">${f8(sigma*sqrtT)}</td><td class="fv">= ${f6(sigma)} × √${f6(T)}</td></tr>
+        <tr><td class="cv">d1</td><td class="vv">${f8(d1)}</td><td class="fv">= [ln(F/K) + σ²T/2] / (σ√T)</td></tr>
+        <tr><td class="cv">d2</td><td class="vv">${f8(d2)}</td><td class="fv">= d1 − σ√T</td></tr>
+        <tr><td class="cv">N(d1)</td><td class="vv">${f8(Nd1)}</td><td class="fv">normCDF(d1)</td></tr>
+        <tr><td class="cv">N(d2)</td><td class="vv">${f8(Nd2)}</td><td class="fv">normCDF(d2)</td></tr>
+        <tr><td class="cv">N(−d1)</td><td class="vv">${f8(Nnd1)}</td><td class="fv">= 1 − N(d1)</td></tr>
+        <tr><td class="cv">N(−d2)</td><td class="vv">${f8(Nnd2)}</td><td class="fv">= 1 − N(d2)</td></tr>
+        <tr><td class="cv">N'(d1)</td><td class="vv">${f8(gk.pd1)}</td><td class="fv">= exp(−d1²/2) / √(2π)</td></tr>
+        <tr><td class="cv">Call price</td><td class="vv">$${f8(call)}</td><td class="fv">= e^(−rT) × [F·N(d1) − K·N(d2)]</td></tr>
+        <tr><td class="cv">Put price</td><td class="vv">$${f8(put)}</td><td class="fv">= e^(−rT) × [K·N(−d2) − F·N(−d1)]</td></tr>
+        <tr><td class="cv">PCP theory</td><td class="vv">${fsgn(pcpTheory, 8)}</td><td class="fv">= e^(−rT) × (F − K)</td></tr>
+        <tr><td class="cv">PCP error</td><td class="vv">${pcpDiff.toExponential(4)}</td><td class="fv">= (C−P) − theory; should be ~0</td></tr>
+      </tbody>
+    </table>
+  `;
+
+  // Update test case comparison if one is loaded
+  if (activeTCNum !== null) renderTCComparison(activeTCNum, call, put, d1, d2);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  TEST CASES
+// ════════════════════════════════════════════════════════════════════════════
+
+// Test Case 1: ATM
+// F=K=75, T=91 days (0.24932 yr), r=5%, σ=30%
+// d1 = [0 + 0.5×0.09×0.24932] / (0.30×√0.24932)
+//    = 0.011219 / 0.149796 = 0.074898
+// d2 = 0.074898 − 0.149796 = −0.074898
+// e^(−rT) = exp(−0.05×0.24932) = 0.987621
+// N(d1) ≈ 0.52984, N(d2) ≈ 0.47016
+// Call = Put ≈ 0.987621 × 75 × (0.52984−0.47016) = 0.987621 × 75 × 0.05968 ≈ 4.421
+// (Exact value depends on N(x) precision; reference ≈ 4.42)
+
+// Test Case 2: OTM Call
+// F=80, K=75, T=182 days (0.49863 yr), r=5%, σ=25%
+// d1 = [ln(80/75) + 0.5×0.0625×0.49863] / (0.25×√0.49863)
+//    = [0.064539 + 0.015582] / (0.25×0.70614)
+//    = 0.080121 / 0.176535 = 0.45383
+// d2 = 0.45383 − 0.176535 = 0.27729
+// e^(−rT) = exp(−0.024932) = 0.97537
+// N(0.454)≈0.6750, N(0.277)≈0.6092, N(−0.454)≈0.3250, N(−0.277)≈0.3908
+// Call ≈ 0.97537 × [80×0.6750 − 75×0.6092] = 0.97537 × [54.00 − 45.69] = 0.97537 × 8.31 ≈ 8.105
+// Put  ≈ 0.97537 × [75×0.3908 − 80×0.3250] = 0.97537 × [29.31 − 26.00] = 0.97537 × 3.31 ≈ 3.228
+
+const TC = {
+  1: {
+    label: 'ATM Option (F = K = $75)',
+    desc: 'Textbook ATM case. Since F=K, call price equals put price. Standard reference for verifying ATM pricing.',
+    S: 74.00, r: 5.0, c: 1.50, y: 0.80, T: 91, cs: 1000,
+    useFV: false, optF: 75.00, K: 75.00, sig: 30.0,
+    // Reference values (computed analytically to 3 decimal places)
+    expD1: 0.07490, expD2: -0.07490,
+    expCall: 4.42,  expPut: 4.42,
+    expNote: 'Call = Put (ATM symmetry). d1 = −d2 ≈ 0.0749.'
+  },
+  2: {
+    label: 'OTM Call (F=$80, K=$75)',
+    desc: 'Out-of-the-money call, longer dated. Tests asymmetric case where F ≠ K.',
+    S: 74.00, r: 5.0, c: 1.50, y: 0.80, T: 182, cs: 1000,
+    useFV: false, optF: 80.00, K: 75.00, sig: 25.0,
+    expD1: 0.45383, expD2: 0.27729,
+    expCall: 8.10, expPut: 3.23,
+    expNote: 'OTM call has higher price than OTM put. PCP: C−P = e^(−rT)×(80−75) ≈ 4.877.'
+  }
+};
+
+function loadTestCase(n) {
+  activeTCNum = n;
+  const tc = TC[n];
+  sv('inp-S',   tc.S);
+  sv('inp-r',   tc.r);
+  sv('inp-c',   tc.c);
+  sv('inp-y',   tc.y);
+  sv('inp-T',   tc.T);
+  sv('inp-cs',  tc.cs);
+  sv('inp-K',   tc.K);
+  sv('inp-sig', tc.sig);
+  sv('inp-mktF', '');
+  if (!tc.useFV) {
+    sv('inp-optF', tc.optF);
+    setFVMode(false);
+  } else {
+    setFVMode(true);
+  }
+  recalc();
+
+  // Open validation section
+  document.querySelector('details:nth-of-type(2)').open = true;
+  document.querySelector('details:nth-of-type(2)').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderTCComparison(n, call, put, d1, d2) {
+  const tc = TC[n];
+  const td = document.getElementById('tc-display');
+
+  function row(label, expected, actual, tol) {
+    const diff = Math.abs(actual - expected);
+    const ok = diff <= tol;
+    return `<div class="tcitem">
+      <div class="k">${label}</div>
+      <div class="expected">Expected ≈ ${expected}</div>
+      <div class="actual" style="color:${ok ? 'var(--green)' : 'var(--amber)'}">Computed: ${actual.toFixed(4)} ${ok ? '✓' : '⚠'}</div>
+    </div>`;
+  }
+
+  td.innerHTML = `
+    <div class="tcbox">
+      <div class="tctitle">Test Case ${n}: ${tc.label}</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">${tc.desc}</div>
+      <div class="tcgrid">
+        ${row('d1', tc.expD1, d1, 0.001)}
+        ${row('d2', tc.expD2, d2, 0.001)}
+        ${row('Call price ($/bbl)', tc.expCall, call, 0.05)}
+        ${row('Put price ($/bbl)',  tc.expPut,  put,  0.05)}
+      </div>
+      <div style="font-size:11px;color:var(--text2);margin-top:8px">📌 ${tc.expNote}</div>
+    </div>
+  `;
+}
+
+function resetDefaults() {
+  activeTCNum = null;
+  document.getElementById('tc-display').innerHTML = '';
+  sv('inp-S',    72.50);
+  sv('inp-r',    5.0);
+  sv('inp-c',    1.50);
+  sv('inp-y',    0.80);
+  sv('inp-T',    90);
+  sv('inp-cs',   1000);
+  sv('inp-mktF', '');
+  sv('inp-K',    72.50);
+  sv('inp-sig',  30.0);
+  sv('inp-optF', '');
+  setFVMode(true);
+  recalc();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════════════════
+recalc();
+</script>
+</body>
+</html>
